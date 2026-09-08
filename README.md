@@ -1,22 +1,168 @@
 # WinLogSentinel
 
-Windows Security log analyzer and live monitoring application.
+WinLogSentinel, Windows Güvenlik günlüğünü analiz eden ve yeni olayları canlı
+olarak izleyebilen Türkçe bir masaüstü güvenlik uygulamasıdır. Olayları filtreler,
+risk seviyesine ayırır, IOC listeleriyle karşılaştırır ve PDF/Excel/CSV/JSON
+raporları oluşturur.
 
-## Run
+> **Uyarı:** Proje savunma ve kontrollü test amacıyla hazırlanmıştır. Yalnızca
+> kendi bilgisayarınızda veya izin verilen sistemlerde kullanın. Otomatik
+> engelleme Windows Güvenlik Duvarı'na kural ekler.
+
+## Kurulum ve çalıştırma
+
+Windows PowerShell'de proje klasöründe:
 
 ```powershell
 py -m pip install -r requirements.txt
 py main.py
 ```
 
-The application entry point is `main.py`. Keep `ioc_list.json` in the same folder.
+`main.py` ana giriş dosyasıdır. `ioc_list.json` aynı klasörde bulunmalıdır.
 
-## Included files
+## Uygulamadaki özellikler
 
-- `main.py` — application
-- `ioc_list.json` — local IOC and whitelist data
-- `Engelleme_Testi.py` — controlled Windows Firewall rule test
-- `WinLogSentinel_Kontrol.py` — read-only diagnostic tests
-- `requirements.txt` — Python dependencies
+- CSV ve `.evtx` dosyalarını analiz etme (`python-evtx` gerekir).
+- Windows Security günlüğünü `wevtutil` ile canlı izleme.
+- Canlı izlemeyi durdurup yeniden başlatınca mevcut oturumu koruma.
+- Dosya analizini durdurunca işlenen olayları ve rapor sayaçlarını koruma.
+- Toplam, şüpheli, kritik olay ve risk dağılımı göstergeleri.
+- Tarih, kullanıcı, IP, Event ID, risk ve metin filtreleri.
+- Satıra tıklayarak ayrıntılı olay penceresi açma.
+- Yerel IOC/whitelist ve isteğe bağlı VirusTotal sorgusu.
+- Yönetici onayıyla Windows Güvenlik Duvarı'nda gelen bağlantı engelleme.
+- Özet tablosu içeren PDF ve Excel; ayrıca CSV/JSON dışa aktarımı.
+- Savunma ve analiz işlemlerini `denetim_kaydi.txt` dosyasına yazma.
 
-Automatic protection operates only during Windows Security live monitoring for verified external IPs. Historical CSV/EVTX analysis does not change Windows Firewall rules.
+## Veri kaynakları
+
+1. **Dosya analizi:** CSV/EVTX geçmiş kayıtlarını inceler; otomatik firewall
+   kuralı eklemez.
+2. **Windows canlı izleme:** Security günlüğüne gelen yeni olayları izler;
+   otomatik koruma yalnızca bu modda çalışır.
+3. **Yerel IOC:** `ioc_list.json` içindeki zararlı, güvenilir ve doğrulama
+   bekleyen adresleri kullanır.
+4. **VirusTotal canlı sorgu:** API anahtarı varsa dış IP'leri ek olarak sorar.
+
+CSV temel başlıkları:
+
+```text
+Tarih,Saat,Event ID,Kullanıcı,IP Adresi,Process
+```
+
+`Hostname`, `Durum` ve `Kaynak` alanları isteğe bağlıdır. Olayda IP bilgisi
+yoksa `-` gösterilir; yerel SYSTEM servis oturumlarında bu normaldir.
+
+## Olay ve risk kuralları
+
+| Olay | Açıklama |
+|---|---|
+| 4624 | Başarılı oturum açma |
+| 4625 | Başarısız oturum açma |
+| 4672 | Özel yetki ataması; tek başına saldırı değildir, incelenebilir |
+| 4688 | Yeni işlem |
+| 4720 | Kullanıcı oluşturma |
+| 4740 | Hesap kilitleme |
+| 1102 | Güvenlik günlüğü temizleme |
+| 5379 | Kimlik bilgisi erişimi |
+
+Risk skorları: **Düşük 0–4**, **Orta 5–9**, **Yüksek 10–19**, **Kritik 20+**.
+
+Başarısız girişlerde renkler zaman penceresindeki sayıya göre değişir:
+
+- 1–2: Düşük (yeşil)
+- 3–5: Orta (sarı)
+- 6–9: Yüksek (turuncu)
+- 10+: Kritik (kırmızı)
+
+Başarılı 4624 olayı aynı kullanıcı/IP başarısız giriş serisini sıfırlar. Beş
+dakikadan eski başarısız girişler yeni seriye dahil edilmez.
+
+## Otomatik koruma ve firewall
+
+- Yalnızca Windows Security canlı izleme oturumunda çalışır.
+- Yalnızca doğrulanmış dış IP'leri değerlendirir.
+- Aynı dış IP'den beş dakika içinde 10 farklı başarısız ağ/uzak masaüstü
+  oturumu engelleme adayıdır.
+- VirusTotal raporunda en az 3 zararlı tespit bulunan dış IP engelleme adayıdır.
+- Yerel/özel IP'ler, `-` IP alanı, CSV/EVTX geçmişi, test IP'leri, whitelist
+  adresleri ve VT bağlantı/kota hataları otomatik engelleme başlatmaz.
+- Kural gelen bağlantılar (`Inbound`) için ve yönetici yetkisiyle oluşturulur.
+- Bildirim, firewall kuralı yeniden okunup doğrulanmadan “engellendi” demez.
+
+Bu özellik bütün saldırıları garanti etmez; yalnızca uygulamanın tanımladığı
+canlı olayları kapsar. Windows Defender Güvenlik Duvarı açık tutulmalıdır.
+
+## VirusTotal anahtarı
+
+API anahtarını kaynak koda veya GitHub'a yazmayın. PowerShell oturumunda:
+
+```powershell
+$env:VT_API_KEY = "BURAYA_VIRUSTOTAL_API_ANAHTARI"
+py main.py
+```
+
+Anahtar yoksa yerel IOC modu kullanılabilir. VT hatası otomatik olarak zararlı
+kabul edilmez.
+
+## Raporlar
+
+**Analiz Raporunu Dışa Aktar** düğmesi şunları üretir:
+
+- **PDF:** rapor bilgileri, toplam/şüpheli/kritik sayılar, risk dağılımı,
+  özet göstergeler ve olay listesi.
+- **Excel:** `Özet`, `Olaylar` ve varsa `İstatistikler` sayfaları; renkli risk
+  tablosu ve filtrelenebilir ayrıntılı olaylar.
+- **CSV/JSON:** ayrıntılı olay verileri.
+
+Ekranda performans için en fazla 10.000 satır gösterilir; sayaçlar ve raporlar
+işlenen tüm olayları kapsar.
+
+## Kontrollü testler
+
+PowerShell'i **Yönetici olarak** açıp firewall yolunu TEST-NET IP'siyle deneyin:
+
+```powershell
+py Engelleme_Testi.py
+```
+
+Test, etkin gelen yönlü `Block` kuralını doğrular ve sonunda test kuralını
+temizler; gerçek ağ paketi veya gerçek saldırı üretmez.
+
+Salt-okunur tanı:
+
+```powershell
+py WinLogSentinel_Kontrol.py --source main.py
+```
+
+Regresyon testleri:
+
+```powershell
+py tests/test_stream_regression.py
+py tests/test_auto_defence.py
+```
+
+## Proje dosyaları
+
+```text
+main.py                    Ana PySide6 uygulaması
+ioc_list.json              Yerel IOC ve whitelist verileri
+requirements.txt           Python bağımlılıkları
+Engelleme_Testi.py         Kontrollü firewall kuralı testi
+WinLogSentinel_Kontrol.py  Salt-okunur tanı ve bağlantı kontrolleri
+tests/                     Akış ve otomatik savunma testleri
+denetim_kaydi.txt          Yerel denetim kaydı; commit edilmemelidir
+```
+
+## Güvenlik sınırları
+
+- VirusTotal API anahtarını paylaşmayın ve kaynak koda koymayın.
+- `denetim_kaydi.txt` makineye özel olduğu için GitHub'a eklemeyin.
+- Uygulama dosya analizi sırasında shell komutu çalıştırmaz.
+- Hatalı satırlar güvenli şekilde atlanır; dosya ve olay sayısı sınırları vardır.
+- Firewall kuralı eklemek sistem ağ davranışını etkiler; yalnızca kontrollü
+  IP'lerde ve yönetici onayıyla test edin.
+
+## Lisans
+
+Bu depo eğitim, staj ve kontrollü savunma testi amacıyla kullanılmaktadır.
