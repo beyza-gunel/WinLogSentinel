@@ -649,6 +649,42 @@ try {
 
 class LogWorker(QThread):
     @staticmethod
+    def csv_header_map(parts):
+        """Türkçe/İngilizce başlıkları ortak alan adlarına eşler."""
+        aliases = {
+            'date': ('date', 'tarih'), 'time': ('time', 'saat'),
+            'event_id': ('eventid', 'olaykimligi', 'olayid'),
+            'user': ('user', 'username', 'kullanici'),
+            'ip': ('ip', 'ipaddress', 'ipadresi'),
+            'hostname': ('hostname', 'computer', 'computername', 'bilgisayaradi'),
+            'process': ('process', 'processname', 'islem', 'islemprocess'),
+            'status': ('status', 'durum'),
+        }
+        mapping = {}
+        for index, value in enumerate(parts):
+            key = str(value).strip().lower().translate(str.maketrans('ıişğüöç', 'iisguoc'))
+            key = ''.join(c for c in key if c.isalnum())
+            for field, names in aliases.items():
+                if key in names:
+                    mapping[field] = index
+                    break
+        return mapping if {'date', 'time', 'event_id'}.issubset(mapping) else None
+
+    @staticmethod
+    def normalize_csv_row(parts, mapping=None):
+        """Mevcut analiz motoruna tarih/saat/id/user/ip/host/process/status verir."""
+        parts = [p.strip() for p in parts]
+        if mapping is None:
+            # Başlıksız eski sekiz sütunlu dosyaların sırası korunur.
+            return parts if len(parts) >= 6 else None
+        required = ('date', 'time', 'event_id')
+        if any(mapping[k] >= len(parts) or not parts[mapping[k]] for k in required):
+            return None
+        fields = ('date', 'time', 'event_id', 'user', 'ip', 'hostname', 'process', 'status')
+        return [parts[mapping[k]] or '-' if k in mapping and mapping[k] < len(parts)
+                else '-' for k in fields]
+
+    @staticmethod
     def read_windows_fields(system, event_data, ns):
         """XML alanlarını sıralarından bağımsız, kaynaktaki anlamıyla okur."""
         fields = {}
@@ -763,6 +799,8 @@ class LogWorker(QThread):
                 
                 with open(self.file_path, "rb") as file:
                     file_size = os.path.getsize(self.file_path)
+                    first_line = file.readline().decode('utf-8-sig', errors='replace')
+                    csv_mapping = self.csv_header_map(next(csv.reader([first_line]), []))
                     
                     if current_position > file_size:
                         current_position = 0
@@ -793,11 +831,12 @@ class LogWorker(QThread):
                     
                         parts = [p.strip() for p in parts]
 
-                        if len(parts) > 2 and parts[2].lower() in ("event id", "eventid"):
+                        if self.csv_header_map(parts) is not None:
                             continue
 
-                        if len(parts) >= 6:
-                            new_rows.append(parts)
+                        normalized = self.normalize_csv_row(parts, csv_mapping)
+                        if normalized is not None:
+                            new_rows.append(normalized)
                 
                 total_records_processed = len(new_rows)
                 
@@ -860,15 +899,21 @@ class LogWorker(QThread):
                     return
                 
                 with open(self.file_path, "r", encoding="utf-8-sig", errors="ignore") as file:
+                    csv_mapping = None
                     for idx, parts in enumerate(csv.reader(file)):
                         if self.isInterruptionRequested():
                             break
                     
                         parts = [p.strip() for p in parts]
 
-                        if idx == 0 and len(parts) > 2:
-                            if parts[2].strip().lower() in ("event id", "eventid"):
+                        if idx == 0:
+                            csv_mapping = self.csv_header_map(parts)
+                            if csv_mapping is not None:
                                 continue
+
+                        parts = self.normalize_csv_row(parts, csv_mapping)
+                        if parts is None:
+                            continue
 
                         if len(parts) >= 6:
                             ip = parts[4] if len(parts) > 4 else "-"
@@ -1698,6 +1743,9 @@ class MainWindow(QMainWindow):
             self.add_audit_log(
                 "Windows Security canlı izleme durduruldu."
             )
+            self.show_defence_notice(
+                'Windows canlı izleme durduruldu. Mevcut kayıtlar korundu; otomatik koruma yeni olay işlemiyor.'
+            )
 
             return
 
@@ -1731,6 +1779,7 @@ class MainWindow(QMainWindow):
             self.current_fatal_alerts = []
             self.current_file = None
             self.current_file_name = "Windows Security canlı akışı"
+            self.current_file_hash = "-"
             self.last_seen_record_id = 0
 
         self.live_session_initialized = True
@@ -2342,6 +2391,13 @@ class MainWindow(QMainWindow):
             )
             self.btn_security_live.setStyleSheet("")
 
+        self.is_security_live_active = False
+        self.notifications_enabled = False
+        self.status_queue.clear()
+        self.show_defence_notice(
+            'İzleme durduruldu. Analiz için dosya seçin; dosya kayıtlarında otomatik engelleme uygulanmaz.'
+        )
+
         file_path, _ = QFileDialog.getOpenFileName(
             self, "Log Dosyası Seç", "", "Log Dosyaları (*.csv *.evtx);;Tüm Dosyalar (*.*)"
         )
@@ -2400,6 +2456,9 @@ class MainWindow(QMainWindow):
             self.current_fatal_alerts = []
             self.current_file = file_path
             self.live_session_initialized = False
+            self.show_defence_notice(
+                'Dosya analizi: ' + self.current_file_name + '. Otomatik engelleme uygulanmaz.'
+            )
             
             if file_path.lower().endswith(".csv"):
                 cevap = QMessageBox.question(
@@ -2416,6 +2475,9 @@ class MainWindow(QMainWindow):
                     self.status_queue.clear()
 
                     self.file_read_position = 0
+                    self.show_defence_notice(
+                        'CSV dosyası takip ediliyor. Windows Security canlı izleme kapalı; otomatik engelleme uygulanmaz.'
+                    )
                     self.start_live_timer()
                     self.run_live_file_update()
                     return
