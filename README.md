@@ -20,6 +20,20 @@ py main.py
 
 `main.py` ana giriş dosyasıdır. `ioc_list.json` aynı klasörde bulunmalıdır.
 
+## Masaüstünden çalıştırma
+
+Kodla uğraşmadan masaüstünden açmak için proje klasöründeki
+`MASAUSTUNE_KUR.bat` dosyasını Windows PowerShell'i **Yönetici olarak** açarak
+bir kez çalıştırın. Kurulum tamamlandığında iki kısayol oluşturulur:
+
+- **WinLogSentinel:** Paketlenmiş EXE sürümünü açar.
+- **WinLogSentinel - Geliştirme:** Klasördeki güncel `main.py` dosyasını açar.
+
+Kod değişikliğini EXE sürümüne geçirmek için `MASAUSTUNE_KUR.bat` dosyasını
+yeniden çalıştırmak gerekir. Geliştirme kısayolu ise `main.py` değişikliklerini
+doğrudan kullanır. Firewall işlemleri için uygulama yönetici izniyle
+çalıştırılmalıdır.
+
 ## Uygulamadaki özellikler
 
 - CSV ve `.evtx` dosyalarını analiz etme (`python-evtx` gerekir).
@@ -110,10 +124,14 @@ kabul edilmez.
 **Analiz Raporunu Dışa Aktar** düğmesi şunları üretir:
 
 - **PDF:** rapor bilgileri, toplam/şüpheli/kritik sayılar, risk dağılımı,
-  özet göstergeler ve olay listesi.
+  özet göstergeler, **Son Önemli Olaylar** bölümü ve tüm olay listesi.
 - **Excel:** `Özet`, `Olaylar` ve varsa `İstatistikler` sayfaları; renkli risk
   tablosu ve filtrelenebilir ayrıntılı olaylar.
 - **CSV/JSON:** ayrıntılı olay verileri.
+
+PDF'deki **Son Önemli Olaylar** bölümü, riskli olayların en fazla son 20
+kaydını gösterir. Riskli kayıt yoksa son olaylar gösterilir; devamında tüm
+olayların tam listesi ayrıca yer alır.
 
 Ekranda performans için en fazla 10.000 satır gösterilir; sayaçlar ve raporlar
 işlenen tüm olayları kapsar.
@@ -150,6 +168,8 @@ ioc_list.json              Yerel IOC ve whitelist verileri
 requirements.txt           Python bağımlılıkları
 Engelleme_Testi.py         Kontrollü firewall kuralı testi
 WinLogSentinel_Kontrol.py  Salt-okunur tanı ve bağlantı kontrolleri
+masaustu_kur.py            Masaüstü kısayolu ve EXE kurulum aracı
+MASAUSTUNE_KUR.bat         Kurulumu başlatan Windows toplu iş dosyası
 tests/                     Akış ve otomatik savunma testleri
 denetim_kaydi.txt          Yerel denetim kaydı; commit edilmemelidir
 ```
