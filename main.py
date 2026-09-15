@@ -3613,7 +3613,50 @@ class MainWindow(QMainWindow):
                 ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
                 ("TOPPADDING", (0, 0), (-1, -1), 6), ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
             ]))
-            story.extend([risk_table, Spacer(1, 12), Paragraph(f"Olay Listesi ({len(events)} kayıt)", section_style)])
+            story.extend([risk_table, Spacer(1, 12)])
+
+            # Excel raporunun mevcut son 20 kayit secimiyle ayni liste.
+            important_events = [
+                event for event in events
+                if "Low" not in str(event.get("risk", ""))
+            ][-20:]
+            if not important_events:
+                important_events = events[-20:]
+            story.append(Paragraph(
+                f"Son Önemli Olaylar ({len(important_events)} kayıt)", section_style
+            ))
+            if important_events:
+                recent_headers = ["Tarih", "Saat", "Olay Kimliği", "Kullanıcı", "IP", "Risk", "Tespit Nedeni"]
+                recent_rows = [[Paragraph(label, header_style) for label in recent_headers]]
+                for event in important_events:
+                    recent_rows.append([
+                        Paragraph(pdf_text(event.get("date", "-")), cell_style),
+                        Paragraph(pdf_text(event.get("time", "-")), cell_style),
+                        Paragraph(pdf_text(event.get("event_id", "-")), cell_style),
+                        Paragraph(pdf_text(event.get("user", "-")), cell_style),
+                        Paragraph(pdf_text(event.get("ip", "-")), cell_style),
+                        Paragraph(pdf_text(event.get("risk", "-")), cell_style),
+                        Paragraph(pdf_text(event.get("detection") or "Normal Aktivite"), cell_style),
+                    ])
+                recent_table = LongTable(
+                    recent_rows, repeatRows=1, hAlign="LEFT",
+                    colWidths=[doc.width * weight / 100 for weight in (9, 8, 10, 13, 15, 10, 35)]
+                )
+                recent_table.setStyle(TableStyle([
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#17365D")),
+                    ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.HexColor("#EAF3FF"), colors.white]),
+                    ("GRID", (0, 0), (-1, -1), 0.3, colors.HexColor("#AFC7E3")),
+                    ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 5),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+                    ("TOPPADDING", (0, 0), (-1, -1), 5),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+                ]))
+                story.append(recent_table)
+            else:
+                story.append(Paragraph("Gösterilecek olay bulunamadı.", normal_style))
+
+            story.extend([Spacer(1, 12), Paragraph(f"Olay Listesi ({len(events)} kayıt)", section_style)])
 
             event_rows = [[
                 Paragraph("Tarih", header_style), Paragraph("Saat", header_style), Paragraph("Olay ID", header_style),
