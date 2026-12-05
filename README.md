@@ -46,7 +46,7 @@ doğrudan kullanır. Firewall işlemleri için uygulama yönetici izniyle
 - Yerel IOC/whitelist ve isteğe bağlı VirusTotal sorgusu.
 - Yönetici onayıyla Windows Güvenlik Duvarı'nda gelen bağlantı engelleme.
 - Özet tablosu içeren PDF ve Excel; ayrıca CSV/JSON dışa aktarımı.
-- Savunma ve analiz işlemlerini `denetim_kaydi.txt` dosyasına yazma.
+- Savunma ve analiz işlemlerini yerel denetim_kaydi.txt dosyasına kaydetme (bu dosya GitHub'a yüklenmez).
 
 ## Veri kaynakları
 
@@ -171,7 +171,6 @@ WinLogSentinel_Kontrol.py  Salt-okunur tanı ve bağlantı kontrolleri
 masaustu_kur.py            Masaüstü kısayolu ve EXE kurulum aracı
 MASAUSTUNE_KUR.bat         Kurulumu başlatan Windows toplu iş dosyası
 tests/                     Akış ve otomatik savunma testleri
-denetim_kaydi.txt          Yerel denetim kaydı; commit edilmemelidir
 ```
 
 ## Güvenlik sınırları
